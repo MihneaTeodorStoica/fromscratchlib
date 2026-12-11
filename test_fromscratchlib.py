@@ -3,6 +3,7 @@ import unittest
 import numpy as np
 from numpy.testing import assert_allclose, assert_array_equal
 
+from fromscratchlib import ana
 from fromscratchlib import mihnea as m
 
 
@@ -205,31 +206,31 @@ class TransformerTests(unittest.TestCase):
 class GraphSearchTests(unittest.TestCase):
     def test_bfs_minimizes_edges_and_dfs_descends_first(self):
         graph = {'S': ['A', 'G'], 'A': ['S', 'B'], 'B': ['G']}
-        self.assertEqual(m.bfs(graph, 'S', 'G'), ['S', 'G'])
-        self.assertEqual(m.dfs(graph, 'S', 'G'), ['S', 'A', 'B', 'G'])
+        self.assertEqual(ana.bfs(graph, 'S', 'G'), ['S', 'G'])
+        self.assertEqual(ana.dfs(graph, 'S', 'G'), ['S', 'A', 'B', 'G'])
 
     def test_bfs_breaks_ties_in_neighbor_order(self):
         graph = {'S': ['B', 'A'], 'B': ['G'], 'A': ['G']}
-        self.assertEqual(m.bfs(graph, 'S', 'G'), ['S', 'B', 'G'])
+        self.assertEqual(ana.bfs(graph, 'S', 'G'), ['S', 'B', 'G'])
 
     def test_astar_reopens_previously_expanded_nodes(self):
         graph = {'S': [('A', 3), ('B', 1)], 'B': [('A', 1)], 'A': [('G', 3)]}
         estimates = {'S': 0, 'A': 0, 'B': 4, 'G': 0}
         self.assertEqual(
-            m.astar(graph, 'S', 'G', lambda node, goal: estimates[node]),
+            ana.astar(graph, 'S', 'G', lambda node, goal: estimates[node]),
             ['S', 'B', 'A', 'G'],
         )
 
     def test_astar_breaks_ties_without_comparing_nodes(self):
         graph = {'S': [(1, 1), ('B', 1)], 1: [('G', 1)], 'B': [('G', 1)]}
-        self.assertEqual(m.astar(graph, 'S', 'G', lambda node, goal: 0), ['S', 1, 'G'])
+        self.assertEqual(ana.astar(graph, 'S', 'G', lambda node, goal: 0), ['S', 1, 'G'])
 
     def test_astar_rejects_encountered_negative_costs(self):
         with self.assertRaises(ValueError):
-            m.astar({'S': [('G', -1)]}, 'S', 'G', lambda node, goal: 0)
+            ana.astar({'S': [('G', -1)]}, 'S', 'G', lambda node, goal: 0)
 
     def test_missing_endpoints_and_none_as_a_node(self):
-        for search in (m.bfs, m.dfs):
+        for search in (ana.bfs, ana.dfs):
             with self.subTest(search=search.__name__):
                 self.assertEqual(search({}, None, None), [None])
                 self.assertIsNone(search({}, 'S', 'G'))
@@ -238,7 +239,7 @@ class GraphSearchTests(unittest.TestCase):
         def zero(node, goal):
             return 0
 
-        self.assertEqual(m.astar({}, None, None, zero), [None])
-        self.assertIsNone(m.astar({}, 'S', 'G', zero))
+        self.assertEqual(ana.astar({}, None, None, zero), [None])
+        self.assertIsNone(ana.astar({}, 'S', 'G', zero))
         graph = {'S': [(None, 0)], None: [('S', 0), ('G', 1)]}
-        self.assertEqual(m.astar(graph, 'S', 'G', zero), ['S', None, 'G'])
+        self.assertEqual(ana.astar(graph, 'S', 'G', zero), ['S', None, 'G'])
