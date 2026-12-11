@@ -2,77 +2,7 @@ from collections import Counter
 
 import numpy as np
 
-
-# Linear algebra and scores
-
-
-def solve(A, b):
-    return np.linalg.solve(A, b)
-
-
-def least_squares(A, b):
-    return np.linalg.lstsq(A, b, rcond=None)[0]
-
-
-def _sample_covariance(centered):
-    if len(centered) < 2:
-        raise ValueError("Covariance requires at least two observations")
-    return centered.T @ centered / (len(centered) - 1)
-
-
-def covariance(X):
-    """Return sample covariance with observations in rows."""
-    X = np.asarray(X, dtype=float)
-    return _sample_covariance(X - X.mean(axis=0))
-
-
-def eigenvalues(A):
-    return np.linalg.eigvals(A)
-
-
-def accuracy_score(y_true, y_pred):
-    return np.mean(np.asarray(y_true) == np.asarray(y_pred))
-
-
-def mean_squared_error(y_true, y_pred):
-    error = np.asarray(y_true, dtype=float) - np.asarray(y_pred, dtype=float)
-    return np.mean(error ** 2)
-
-
-def _positive_counts(y_true, y_pred, pos_label):
-    actual = np.asarray(y_true) == pos_label
-    predicted = np.asarray(y_pred) == pos_label
-    return np.count_nonzero(actual & predicted), np.count_nonzero(actual), np.count_nonzero(predicted)
-
-
-def precision_score(y_true, y_pred, pos_label=1):
-    tp, _, predicted = _positive_counts(y_true, y_pred, pos_label)
-    return tp / predicted if predicted else 0.0
-
-
-def recall_score(y_true, y_pred, pos_label=1):
-    tp, actual, _ = _positive_counts(y_true, y_pred, pos_label)
-    return tp / actual if actual else 0.0
-
-
-def f1_score(y_true, y_pred, pos_label=1):
-    tp, actual, predicted = _positive_counts(y_true, y_pred, pos_label)
-    return 2 * tp / (actual + predicted) if actual + predicted else 0.0
-
-
-def euclidean_distance(a, b):
-    return np.linalg.norm(np.asarray(a, dtype=float) - np.asarray(b, dtype=float))
-
-
-def manhattan_distance(a, b):
-    return np.abs(np.asarray(a, dtype=float) - np.asarray(b, dtype=float)).sum()
-
-
-def cosine_similarity(a, b):
-    a = np.asarray(a, dtype=float)
-    b = np.asarray(b, dtype=float)
-    scale = np.linalg.norm(a) * np.linalg.norm(b)
-    return (a @ b) / scale if scale else 0.0
+from . import base as _base
 
 
 # Estimators
@@ -140,63 +70,6 @@ class KNeighborsClassifier:
         return self.classes_[labels]
 
 
-def _gini(labels):
-    fractions = np.bincount(labels) / len(labels)
-    return 1 - fractions @ fractions
-
-
-class DecisionTreeClassifier:
-    def __init__(self, max_depth=5):
-        self.max_depth = max_depth
-
-    def fit(self, X, y):
-        if self.max_depth < 0:
-            raise ValueError("max_depth cannot be negative")
-        X = np.asarray(X, dtype=float)
-        self.classes_, labels = np.unique(y, return_inverse=True)
-        self.tree_ = self._grow(X, labels, self.max_depth)
-        return self
-
-    def _grow(self, X, labels, depth):
-        counts = np.bincount(labels)
-        majority = int(counts.argmax())
-        if depth == 0 or counts[majority] == len(labels):
-            return majority
-
-        best_score = np.inf
-        split = None
-        for feature, column in enumerate(X.T):
-            for threshold in np.unique(column)[1:]:
-                left = column < threshold
-                left_labels, right_labels = labels[left], labels[~left]
-                score = len(left_labels) * _gini(left_labels) + len(right_labels) * _gini(right_labels)
-                if score < best_score:
-                    best_score = score
-                    split = feature, threshold, left
-        if split is None:
-            return majority
-
-        feature, threshold, left = split
-        right = ~left
-        return (
-            feature,
-            threshold,
-            self._grow(X[left], labels[left], depth - 1),
-            self._grow(X[right], labels[right], depth - 1),
-        )
-
-    def predict(self, X):
-        X = np.asarray(X, dtype=float)
-        labels = np.empty(len(X), dtype=int)
-        for index, row in enumerate(X):
-            node = self.tree_
-            while not isinstance(node, int):
-                feature, threshold, left, right = node
-                node = left if row[feature] < threshold else right
-            labels[index] = node
-        return self.classes_[labels]
-
-
 def _center_regression(X, y):
     X = np.asarray(X, dtype=float)
     y = np.asarray(y, dtype=float)
@@ -208,7 +81,7 @@ def _center_regression(X, y):
 class LinearRegression:
     def fit(self, X, y):
         Xc, yc, X_mean, y_mean = _center_regression(X, y)
-        self.coef_ = least_squares(Xc, yc)
+        self.coef_ = _base.least_squares(Xc, yc)
         self.intercept_ = y_mean - X_mean @ self.coef_
         return self
 
@@ -227,7 +100,7 @@ class Ridge(LinearRegression):
             return super().fit(X, y)
         Xc, yc, X_mean, y_mean = _center_regression(X, y)
         penalty = self.alpha * np.eye(Xc.shape[1])
-        self.coef_ = solve(Xc.T @ Xc + penalty, Xc.T @ yc)
+        self.coef_ = _base.solve(Xc.T @ Xc + penalty, Xc.T @ yc)
         self.intercept_ = y_mean - X_mean @ self.coef_
         return self
 
@@ -338,29 +211,6 @@ class Perceptron:
         return self.classes_[(scores > 0).astype(int)]
 
 
-class GaussianNB:
-    def fit(self, X, y):
-        X = np.asarray(X, dtype=float)
-        self.classes_, labels = np.unique(y, return_inverse=True)
-        self.class_prior_ = np.bincount(labels) / len(X)
-        self.theta_ = np.empty((len(self.classes_), X.shape[1]))
-        self.var_ = np.empty_like(self.theta_)
-        # A variance floor keeps scores finite for constant features.
-        floor = 1e-9 * max(1.0, X.var(axis=0).max())
-        for index in range(len(self.classes_)):
-            members = X[labels == index]
-            self.theta_[index] = members.mean(axis=0)
-            self.var_[index] = members.var(axis=0) + floor
-        return self
-
-    def predict(self, X):
-        X = np.asarray(X, dtype=float)
-        scores = np.empty((len(X), len(self.classes_)))
-        for index, (mean, var, prior) in enumerate(zip(self.theta_, self.var_, self.class_prior_)):
-            scores[:, index] = np.log(prior) - 0.5 * np.sum(np.log(var) + (X - mean) ** 2 / var, axis=1)
-        return self.classes_[scores.argmax(axis=1)]
-
-
 # Transformers
 
 
@@ -373,7 +223,7 @@ class PCA:
         if not 1 <= self.n_components <= min(X.shape):
             raise ValueError("n_components must be between 1 and min(X.shape)")
         self.mean_ = X.mean(axis=0)
-        values, vectors = np.linalg.eigh(_sample_covariance(X - self.mean_))
+        values, vectors = np.linalg.eigh(_base._sample_covariance(X - self.mean_))
         order = np.argsort(values)[::-1][:self.n_components]
         self.components_ = vectors[:, order].T
         self.explained_variance_ = values[order]

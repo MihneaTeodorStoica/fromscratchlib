@@ -3,40 +3,40 @@ import unittest
 import numpy as np
 from numpy.testing import assert_allclose, assert_array_equal
 
-from fromscratchlib import ana
+from fromscratchlib import ana, base
 from fromscratchlib import mihnea as m
 
 
 class LinearAlgebraTests(unittest.TestCase):
     def test_solve_and_least_squares(self):
-        assert_allclose(m.solve([[2, 0], [0, 4]], [6, 8]), [3, 2])
-        assert_allclose(m.least_squares([[1, 0], [0, 1], [1, 1]], [3, 2, 5]), [3, 2])
+        assert_allclose(base.solve([[2, 0], [0, 4]], [6, 8]), [3, 2])
+        assert_allclose(base.least_squares([[1, 0], [0, 1], [1, 1]], [3, 2, 5]), [3, 2])
         singular = [[1, 1], [2, 2]]
         with self.assertRaises(np.linalg.LinAlgError):
-            m.solve(singular, [2, 4])
-        assert_allclose(m.least_squares(singular, [2, 4]), [1, 1])
+            base.solve(singular, [2, 4])
+        assert_allclose(base.least_squares(singular, [2, 4]), [1, 1])
 
     def test_covariance_and_eigenvalues(self):
-        assert_allclose(m.covariance([[0], [2], [4]]), [[4]])
+        assert_allclose(base.covariance([[0], [2], [4]]), [[4]])
         with self.assertRaises(ValueError):
-            m.covariance([[0]])
-        assert_allclose(np.sort(m.eigenvalues([[0, -1], [1, 0]])), [-1j, 1j])
+            base.covariance([[0]])
+        assert_allclose(np.sort(base.eigenvalues([[0, -1], [1, 0]])), [-1j, 1j])
 
     def test_scores(self):
         truth, predicted = [1, 1, 1, 0], [1, 0, 0, 0]
-        assert_allclose(m.accuracy_score(truth, predicted), 0.5)
-        assert_allclose(m.precision_score(truth, predicted), 1)
-        assert_allclose(m.recall_score(truth, predicted), 1 / 3)
-        assert_allclose(m.f1_score(truth, predicted), 0.5)
-        for score in (m.precision_score, m.recall_score, m.f1_score):
+        assert_allclose(base.accuracy_score(truth, predicted), 0.5)
+        assert_allclose(base.precision_score(truth, predicted), 1)
+        assert_allclose(base.recall_score(truth, predicted), 1 / 3)
+        assert_allclose(base.f1_score(truth, predicted), 0.5)
+        for score in (base.precision_score, base.recall_score, base.f1_score):
             assert_allclose(score(['no'], ['no'], pos_label='yes'), 0.0)
-        assert_allclose(m.mean_squared_error([1, 3], [2, 1]), 2.5)
+        assert_allclose(base.mean_squared_error([1, 3], [2, 1]), 2.5)
 
     def test_distances(self):
-        assert_allclose(m.euclidean_distance([0, 0], [3, 4]), 5)
-        assert_allclose(m.manhattan_distance([0, 0], [3, 4]), 7)
-        assert_allclose(m.cosine_similarity([1, 0], [1, 1]), 1 / np.sqrt(2))
-        assert_allclose(m.cosine_similarity([1, 0], [0, 0]), 0.0)
+        assert_allclose(base.euclidean_distance([0, 0], [3, 4]), 5)
+        assert_allclose(base.manhattan_distance([0, 0], [3, 4]), 7)
+        assert_allclose(base.cosine_similarity([1, 0], [1, 1]), 1 / np.sqrt(2))
+        assert_allclose(base.cosine_similarity([1, 0], [0, 0]), 0.0)
 
 
 class ClusteringAndTreeTests(unittest.TestCase):
@@ -70,11 +70,11 @@ class ClusteringAndTreeTests(unittest.TestCase):
 
     def test_tree_can_split_xor_and_stops_at_depth_limit(self):
         X, y = [[0, 0], [0, 1], [1, 0], [1, 1]], [0, 1, 1, 0]
-        assert_array_equal(m.DecisionTreeClassifier(2).fit(X, y).predict(X), y)
-        assert_array_equal(m.DecisionTreeClassifier(0).fit(X, y).predict(X), [0] * 4)
+        assert_array_equal(ana.DecisionTreeClassifier(2).fit(X, y).predict(X), y)
+        assert_array_equal(ana.DecisionTreeClassifier(0).fit(X, y).predict(X), [0] * 4)
 
     def test_tree_without_a_split_predicts_majority(self):
-        model = m.DecisionTreeClassifier().fit([[1], [1], [1]], ['a', 'b', 'b'])
+        model = ana.DecisionTreeClassifier().fit([[1], [1], [1]], ['a', 'b', 'b'])
         assert_array_equal(model.predict([[0], [2]]), ['b', 'b'])
 
     def test_invalid_cluster_neighbor_and_depth_limits(self):
@@ -82,7 +82,7 @@ class ClusteringAndTreeTests(unittest.TestCase):
         for model in (m.KMeans(0), m.KMeans(2), m.KMeans(1, max_iter=0)):
             with self.subTest(model=vars(model)), self.assertRaises(ValueError):
                 model.fit(X)
-        for model in (m.KNeighborsClassifier(0), m.KNeighborsClassifier(2), m.DecisionTreeClassifier(-1)):
+        for model in (m.KNeighborsClassifier(0), m.KNeighborsClassifier(2), ana.DecisionTreeClassifier(-1)):
             with self.subTest(model=vars(model)), self.assertRaises(ValueError):
                 model.fit(X, y)
 
@@ -152,13 +152,13 @@ class ClassifierTests(unittest.TestCase):
                     model_type(max_iter=0).fit([[0], [1]], [0, 1])
 
     def test_gaussian_nb_singletons_and_constant_features(self):
-        model = m.GaussianNB().fit([[-1, 7], [1, 7]], ['left', 'right'])
+        model = ana.GaussianNB().fit([[-1, 7], [1, 7]], ['left', 'right'])
         assert_array_equal(model.predict([[-0.8, 7], [0.8, 7]]), ['left', 'right'])
         model.fit([[1], [1], [1]], ['rare', 'common', 'common'])
         assert_array_equal(model.predict([[1]]), ['common'])
 
     def test_gaussian_nb_multiclass_and_score_ties(self):
-        model = m.GaussianNB().fit([[-1], [1], [3]], ['a', 'b', 'c'])
+        model = ana.GaussianNB().fit([[-1], [1], [3]], ['a', 'b', 'c'])
         assert_array_equal(model.predict([[0], [1], [3]]), ['a', 'b', 'c'])
 
 
