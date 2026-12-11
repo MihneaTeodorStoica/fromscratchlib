@@ -3,7 +3,7 @@ import unittest
 import numpy as np
 from numpy.testing import assert_allclose, assert_array_equal
 
-from fromscratchlib import ana, base
+from fromscratchlib import ana, base, david
 from fromscratchlib import mihnea as m
 
 
@@ -92,25 +92,25 @@ class RegressionTests(unittest.TestCase):
         X, y = [[-1, 8], [0, 8], [1, 8]], [1, 3, 5]
         for model, expected in (
             (m.LinearRegression(), 7),
-            (m.Ridge(alpha=2), 5),
-            (m.Lasso(alpha=1 / 3), 6),
-            (m.Lasso(alpha=2), 3),
+            (david.Ridge(alpha=2), 5),
+            (david.Lasso(alpha=1 / 3), 6),
+            (david.Lasso(alpha=2), 3),
         ):
             with self.subTest(model=type(model).__name__, expected=expected):
                 assert_allclose(model.fit(X, y).predict([[2, 8]]), [expected])
 
     def test_zero_penalties_with_collinear_features(self):
-        for model in (m.Ridge(0), m.Lasso(0)):
+        for model in (david.Ridge(0), david.Lasso(0)):
             with self.subTest(model=type(model).__name__):
                 assert_allclose(model.fit([[1, 1], [2, 2]], [2, 4]).predict([[3, 3]]), [6])
 
     def test_lasso_finishes_sweep_when_first_coefficient_does_not_change(self):
         X = [[-1, -1], [-1, 1], [1, -1], [1, 1]]
-        model = m.Lasso(alpha=1, max_iter=1).fit(X, [-2, 2, -2, 2])
+        model = david.Lasso(alpha=1, max_iter=1).fit(X, [-2, 2, -2, 2])
         assert_allclose(model.predict([[1, 2]]), [2])
 
     def test_invalid_penalties_and_iteration_limit(self):
-        for model in (m.Ridge(-1), m.Lasso(-1), m.Lasso(0, max_iter=0)):
+        for model in (david.Ridge(-1), david.Lasso(-1), david.Lasso(0, max_iter=0)):
             with self.subTest(model=vars(model)), self.assertRaises(ValueError):
                 model.fit([[0]], [0])
 
@@ -120,7 +120,7 @@ class ClassifierTests(unittest.TestCase):
         X = [[-2], [-1], [1], [2]]
         y = ['negative', 'negative', 'positive', 'positive']
         inputs = [[-3], [3]]
-        logistic = m.LogisticRegression().fit(X, y)
+        logistic = david.LogisticRegression().fit(X, y)
         assert_array_equal(logistic.predict(inputs), ['negative', 'positive'])
         proba = logistic.predict_proba(inputs)
         assert_allclose(proba.sum(axis=1), [1, 1])
@@ -134,7 +134,7 @@ class ClassifierTests(unittest.TestCase):
         assert_array_equal(model.predict([[0]]), ['negative'])
 
     def test_binary_fit_resets_previous_state(self):
-        for model_type in (m.LogisticRegression, m.Perceptron):
+        for model_type in (david.LogisticRegression, m.Perceptron):
             with self.subTest(model=model_type.__name__):
                 model = model_type(max_iter=1)
                 model.fit([[-2], [-1], [1], [2]], [0, 0, 1, 1])
@@ -142,7 +142,7 @@ class ClassifierTests(unittest.TestCase):
                 assert_array_equal(model.predict([[-1], [1]]), [0, 0])
 
     def test_binary_class_count_and_iteration_limits(self):
-        for model_type in (m.LogisticRegression, m.Perceptron):
+        for model_type in (david.LogisticRegression, m.Perceptron):
             with self.subTest(model=model_type.__name__):
                 with self.assertRaises(ValueError):
                     model_type().fit([[0]], [1])
